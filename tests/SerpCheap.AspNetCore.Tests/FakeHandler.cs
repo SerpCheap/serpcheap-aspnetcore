@@ -12,7 +12,6 @@ namespace SerpCheap.AspNetCore.Tests
     {
         private readonly Queue<Func<HttpRequestMessage, HttpResponseMessage>> _responses = new();
         public readonly List<HttpRequestMessage> Requests = new();
-        public readonly List<string> Bodies = new();
 
         public FakeHandler Enqueue(HttpStatusCode status, string json)
         {
@@ -23,21 +22,14 @@ namespace SerpCheap.AspNetCore.Tests
             return this;
         }
 
-        public FakeHandler EnqueueThrow(Exception ex)
-        {
-            _responses.Enqueue(_ => throw ex);
-            return this;
-        }
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests.Add(request);
-            Bodies.Add(request.Content != null ? await request.Content.ReadAsStringAsync() : "");
             var next = _responses.Count > 0 ? _responses.Dequeue() : (_ => new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent("{\"search\":\"x\",\"page\":1,\"organic\":[]}", System.Text.Encoding.UTF8, "application/json"),
             });
-            return next(request);
+            return Task.FromResult(next(request));
         }
     }
 }
